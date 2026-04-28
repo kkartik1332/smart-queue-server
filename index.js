@@ -12,12 +12,14 @@ const server = http.createServer(app);
 
 const io = new Server(server, {
     cors: {
-        origin: 'http://localhost:3000',
+        origin: process.env.CLIENT_URL || '*',
         methods: ['GET', 'POST', 'DELETE']
     }
 });
 
-app.use(cors());
+app.use(cors({
+    origin: process.env.CLIENT_URL || '*'
+}));
 app.use(express.json());
 
 // Make io accessible in routes
@@ -28,17 +30,26 @@ app.use((req, res, next) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/queue', queueRoutes);
+
 io.on('connection', (socket) => {
     console.log('User connected:', socket.id);
     socket.on('disconnect', () => {
         console.log('User disconnected:', socket.id);
     });
 });
-mongoose.connect(process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/queueapp')
+
+const PORT = process.env.PORT || 5000;
+const MONGO_URI = process.env.MONGO_URI || process.env.MONGODB_URI;
+
+mongoose.connect(MONGO_URI)
     .then(() => {
         console.log('DB Connected');
-        server.listen(5000, () => {
-            console.log('Server running on port 5000');
+        server.listen(PORT, () => {
+            console.log(`Server running on port ${PORT}`);
         });
     })
-    .catch((err) => console.log(err));
+    .catch((err) => {
+        console.log('DB Error:', err.message);
+        process.exit(1);
+    });
+
