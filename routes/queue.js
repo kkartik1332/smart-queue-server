@@ -1,6 +1,13 @@
 const express = require('express');
 const router = express.Router();
 const Queue = require('../models/Queue');
+// Store availability in memory
+let availability = {
+  Doctor: true,
+  Bank: true,
+  Pharmacy: true,
+  General: true,
+};
 
 /**
  * @route   GET /api/queue
@@ -42,6 +49,19 @@ router.post('/', async (req, res) => {
         res.status(400).json({ message: err.message });
     }
 });
+// GET availability
+router.get('/availability', (req, res) => {
+  res.json(availability);
+});
+
+// POST toggle availability
+router.post('/availability', (req, res) => {
+  const { service, value } = req.body;
+  availability[service] = value;
+  if (req.io) req.io.emit('availability_updated', availability);
+  res.json(availability);
+});
+
 /**
  * @route   POST /api/queue/next
  * @desc    Call the next person in the queue for a specific service
@@ -102,5 +122,4 @@ router.delete('/:id', async (req, res, next) => {
         next(err);
     }
 });
-
 module.exports = router;

@@ -1,4 +1,5 @@
 require('dotenv').config();
+const dns = require('dns');
 const express = require('express');
 const http = require('http');
 const { Server } = require('socket.io');
@@ -41,7 +42,21 @@ io.on('connection', (socket) => {
 const PORT = process.env.PORT || 5000;
 const MONGO_URI = process.env.MONGO_URI;
 
-mongoose.connect(MONGO_URI)
+if (!MONGO_URI) {
+    console.error('Missing MONGO_URI in environment. Check .env and process.env.');
+    process.exit(1);
+}
+
+if (MONGO_URI.startsWith('mongodb+srv://')) {
+    dns.setServers(['8.8.8.8', '1.1.1.1']);
+    console.log('Forced DNS servers for SRV lookup:', dns.getServers());
+}
+
+console.log('Connecting to MongoDB...', MONGO_URI.startsWith('mongodb+srv://') ? 'using SRV' : MONGO_URI);
+
+mongoose.connect(MONGO_URI, {
+    serverSelectionTimeoutMS: 10000,
+})
     .then(() => {
         console.log('DB Connected');
         server.listen(PORT, () => {
@@ -49,6 +64,6 @@ mongoose.connect(MONGO_URI)
         });
     })
     .catch((err) => {
-        console.log('DB Error:', err.message);
+        console.error('DB Error:', err);
     });
 
