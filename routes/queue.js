@@ -8,7 +8,12 @@ let availability = {
   Pharmacy: true,
   General: true,
 };
-
+let waitTimes = {
+  Doctor: 5,
+  Bank: 5,
+  Pharmacy: 5,
+  General: 5,
+};
 /**
  * @route   GET /api/queue
  * @desc    Get all queue entries sorted by service and position
@@ -26,7 +31,7 @@ router.get('/', async (req, res, next) => {
  * @route   POST /api/queue
  * @desc    Join the queue for a specific service
  */
-router.post('/', async (req, res) => {
+router.post('/', async (req, res, next) => {
     try {
         const { name, service } = req.body;
         const count = await Queue.countDocuments({
@@ -43,23 +48,51 @@ router.post('/', async (req, res) => {
             ticketNo
         });
         await entry.save();
-        req.io.emit('queue_updated');
+        if (req.io) req.io.emit('queue_updated');
         res.status(201).json(entry);
     } catch (err) {
-        res.status(400).json({ message: err.message });
+        next(err);
     }
 });
 // GET availability
-router.get('/availability', (req, res) => {
-  res.json(availability);
+router.get('/availability', (req, res, next) => {
+  try {
+    res.json(availability);
+  } catch (err) {
+    next(err);
+  }
+});
+// GET wait times
+router.get('/waittimes', (req, res, next) => {
+  try {
+    res.json(waitTimes);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST update wait times
+router.post('/waittimes', (req, res, next) => {
+  try {
+    const { waitTimes: updated } = req.body;
+    waitTimes = { ...waitTimes, ...updated };
+    if (req.io) req.io.emit('waittimes_updated', waitTimes);
+    res.json(waitTimes);
+  } catch (err) {
+    next(err);
+  }
 });
 
 // POST toggle availability
-router.post('/availability', (req, res) => {
-  const { service, value } = req.body;
-  availability[service] = value;
-  if (req.io) req.io.emit('availability_updated', availability);
-  res.json(availability);
+router.post('/availability', (req, res, next) => {
+  try {
+    const { service, value } = req.body;
+    availability[service] = value;
+    if (req.io) req.io.emit('availability_updated', availability);
+    res.json(availability);
+  } catch (err) {
+    next(err);
+  }
 });
 
 /**
