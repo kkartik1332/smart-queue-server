@@ -14,6 +14,7 @@ let waitTimes = {
   Pharmacy: 5,
   General: 5,
 };
+let servedHistory = []; // stores all served patients today
 /**
  * @route   GET /api/queue
  * @desc    Get all queue entries sorted by service and position
@@ -109,6 +110,16 @@ router.post('/next', async (req, res, next) => {
 
         // 1. Delete the person currently being served
         await Queue.deleteOne({ service, position: 0 });
+        // Save to history
+    const served = await Queue.findOne({ service, position: 1 });
+    if (served) {
+      servedHistory.push({
+        name: served.name,
+        service: served.service,
+        ticketNo: served.ticketNo,
+        servedAt: new Date(),
+      });
+    }
 
         // 2. Shift everyone else forward by 1 position
         await Queue.updateMany(
@@ -154,5 +165,33 @@ router.delete('/:id', async (req, res, next) => {
     } catch (err) {
         next(err);
     }
+});
+// GET analytics
+router.get('/analytics', (req, res) => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+
+  const todayHistory = servedHistory.filter(h => new Date(h.servedAt) >= today);
+
+  // Total served per service
+  const totalPerService = { Doctor: 0, Bank: 0, Pharmacy: 0, General: 0 };
+  todayHistory.forEach(h => {
+    if (totalPerService[h.service] !== undefined)
+      totalPerService[h.service]++;
+  });
+
+  // Busiest hour
+  const hourCounts = {};
+  todayHistory.forEach(h => {
+    const hour = new Date(h.servedAt).getHours();
+    hourCounts[hour] = (hourCounts[hour] || 0) + 1;
+  });
+
+  res.json({
+    totalServedToday: todayHistory.length,
+    totalPerService,
+    hourCounts,
+    history: todayHistory,
+  });
 });
 module.exports = router;
