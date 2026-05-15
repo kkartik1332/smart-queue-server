@@ -15,6 +15,28 @@ let waitTimes = {
   General: 5,
 };
 let servedHistory = []; // stores all served patients today
+// Auto reset at midnight
+const scheduleReset = () => {
+  const now = new Date();
+  const midnight = new Date();
+  midnight.setHours(24, 0, 0, 0); // next midnight
+  const msUntilMidnight = midnight - now;
+
+  setTimeout(async () => {
+    try {
+      await Queue.deleteMany({}); // clear all queue
+      servedHistory = [];         // clear history
+      console.log('✅ Queue auto reset at midnight');
+    } catch (err) {
+      console.error('Reset error:', err);
+    }
+    scheduleReset(); // schedule next reset
+  }, msUntilMidnight);
+
+  console.log(`⏰ Next reset in ${Math.round(msUntilMidnight / 1000 / 60)} minutes`);
+};
+
+scheduleReset(); // start the scheduler
 /**
  * @route   GET /api/queue
  * @desc    Get all queue entries sorted by service and position
